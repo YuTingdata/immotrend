@@ -100,6 +100,8 @@ def merge_population(df: pd.DataFrame) -> pd.DataFrame:
     pop_path = EXTERNAL_DIR / "population_herault.csv"
     if not pop_path.exists():
         logger.warning("Fichier population absent — skipping merge")
+        df = df.copy()
+        df["population"] = 0.0
         return df
 
     df_pop = pd.read_csv(pop_path)
@@ -128,6 +130,17 @@ def merge_population(df: pd.DataFrame) -> pd.DataFrame:
     df_pop["code_commune"] = df_pop["code_commune"].astype(str)
 
     merged = pd.merge(df, df_pop, on=["code_commune", "year"], how="left")
+    merged["population"] = pd.to_numeric(merged["population"], errors="coerce")
+
+    # Impute les trous de jointure pour garder une feature exploitable par le modèle.
+    merged["population"] = merged.groupby("code_commune")["population"].transform(
+        lambda x: x.fillna(x.median())
+    )
+    population_median = merged["population"].median()
+    if pd.isna(population_median):
+        population_median = 0.0
+    merged["population"] = merged["population"].fillna(population_median).astype(float)
+
     logger.info(f"Population fusionnée — {merged['population'].isna().sum()} valeurs manquantes")
     return merged
 
@@ -135,6 +148,10 @@ def merge_population(df: pd.DataFrame) -> pd.DataFrame:
 def add_population_growth(df: pd.DataFrame) -> pd.DataFrame:
     """Calcule le taux de croissance de population par commune."""
     df = df.copy()
+    if "population" not in df.columns:
+        logger.warning("Colonne population absente — croissance population initialisée à 0")
+        df["population"] = 0.0
+
     df = df.sort_values(["code_commune", "year"])
     df["popu_croissance"] = (
         df.groupby("code_commune")["population"]
@@ -144,7 +161,7 @@ def add_population_growth(df: pd.DataFrame) -> pd.DataFrame:
     )
     # Remplir la première année par la valeur suivante
     df["popu_croissance"] = df.groupby("code_commune")["popu_croissance"].transform(
-        lambda x: x.fillna(method="bfill")
+        lambda x: x.bfill()
     )
     df["popu_croissance"] = df["popu_croissance"].fillna(0)
     return df

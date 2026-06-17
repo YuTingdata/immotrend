@@ -11,8 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.data.cleaning import (
     add_prix_m2,
+    add_population_growth,
     clean_dvf,
     impute_coordinates,
+    merge_population,
 )
 
 
@@ -97,3 +99,21 @@ class TestImputeCoordinates:
         })
         result = impute_coordinates(df)
         assert result["latitude"].iloc[2] == pytest.approx(43.7, rel=1e-3)
+
+
+class TestPopulationEnrichment:
+    def test_merge_population_without_file_adds_default_columns(self, monkeypatch, tmp_path):
+        df = pd.DataFrame({
+            "code_commune": ["34172", "34129"],
+            "year": [2023, 2022],
+        })
+
+        monkeypatch.setattr("src.data.cleaning.EXTERNAL_DIR", tmp_path)
+
+        result = merge_population(df)
+        result = add_population_growth(result)
+
+        assert "population" in result.columns
+        assert "popu_croissance" in result.columns
+        assert result["population"].tolist() == [0.0, 0.0]
+        assert result["popu_croissance"].tolist() == [0.0, 0.0]
