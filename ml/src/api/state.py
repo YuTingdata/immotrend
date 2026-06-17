@@ -11,8 +11,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from config.settings import MODELS_DIR
-from src.models.trainer import load_model
 from src.features.engineering import load_encoders
+from src.models.trainer import load_model
 
 
 class AppState:

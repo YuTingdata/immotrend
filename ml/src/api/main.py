@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from config.logging_config import logger
 from config.settings import api_settings
-from src.api.routes import predict, health
+from src.api.routes import health, predict
 from src.api.state import app_state
 
 

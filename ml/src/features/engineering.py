@@ -1,6 +1,5 @@
 """
-Feature Engineering — encodage, normalisation, préparation pour le modèle.
-Sauvegarde les encoders pour les réutiliser à l'inférence (API).
+Feature engineering: encoding and input preparation for the model.
 """
 
 from __future__ import annotations
@@ -9,7 +8,6 @@ import sys
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 from sklearn.preprocessing import LabelEncoder
 
@@ -19,17 +17,13 @@ from config.logging_config import logger
 from config.settings import FEATURE_COLUMNS, MODELS_DIR, TARGET_COLUMN
 
 
-def encode_categoricals(df: pd.DataFrame, fit: bool = True, encoders: dict | None = None) -> tuple[pd.DataFrame, dict]:
+def encode_categoricals(
+    df: pd.DataFrame,
+    fit: bool = True,
+    encoders: dict | None = None,
+) -> tuple[pd.DataFrame, dict]:
     """
-    Encode les variables catégorielles avec LabelEncoder.
-
-    Args:
-        df: DataFrame avec les données brutes.
-        fit: Si True, entraîne de nouveaux encoders. Si False, utilise ceux fournis.
-        encoders: Encoders existants (requis si fit=False).
-
-    Returns:
-        (DataFrame encodé, dict des encoders {nom: LabelEncoder})
+    Encode categorical variables with LabelEncoder.
     """
     df = df.copy()
     encoders = encoders or {}
@@ -49,27 +43,26 @@ def encode_categoricals(df: pd.DataFrame, fit: bool = True, encoders: dict | Non
             df[encoded_col] = le.fit_transform(df[col].astype(str))
             encoders[col] = le
             logger.debug(f"Encoder '{col}' : {len(le.classes_)} classes")
-        else:
-            if col not in encoders:
-                raise ValueError(f"Encoder manquant pour '{col}'. Re-entraîne le modèle.")
-            le = encoders[col]
-            # Gérer les valeurs inconnues
-            known = set(le.classes_)
-            df[col] = df[col].astype(str).apply(lambda x: x if x in known else le.classes_[0])
-            df[encoded_col] = le.transform(df[col])
+            continue
+
+        if col not in encoders:
+            raise ValueError(f"Encoder manquant pour '{col}'. Re-entraine le modele.")
+
+        le = encoders[col]
+        known = set(le.classes_)
+        fallback_value = le.classes_[0]
+        df[col] = df[col].astype(str).apply(
+            lambda x, known=known, fallback=fallback_value: x if x in known else fallback
+        )
+        df[encoded_col] = le.transform(df[col])
 
     return df, encoders
 
 
 def select_features(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    """
-    Sélectionne les features et la target.
-
-    Returns:
-        (X, y) — features et target.
-    """
-    available_features = [f for f in FEATURE_COLUMNS if f in df.columns]
-    missing = [f for f in FEATURE_COLUMNS if f not in df.columns]
+    """Select model features and target."""
+    available_features = [feature for feature in FEATURE_COLUMNS if feature in df.columns]
+    missing = [feature for feature in FEATURE_COLUMNS if feature not in df.columns]
 
     if missing:
         logger.warning(f"Features absentes du DataFrame : {missing}")
@@ -77,45 +70,31 @@ def select_features(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     X = df[available_features]
     y = df[TARGET_COLUMN]
 
-    logger.info(f"Features sélectionnées : {len(available_features)} — Target : {TARGET_COLUMN}")
+    logger.info(f"Features selectionnees : {len(available_features)} - Target : {TARGET_COLUMN}")
     return X, y
 
 
 def save_encoders(encoders: dict, path: Path | None = None) -> Path:
-    """Sauvegarde les encoders pour l'inférence."""
+    """Save encoders for inference."""
     path = path or (MODELS_DIR / "encoders.joblib")
     joblib.dump(encoders, path)
-    logger.success(f"Encoders sauvegardés → {path}")
+    logger.success(f"Encoders sauvegardes -> {path}")
     return path
 
 
 def load_encoders(path: Path | None = None) -> dict:
-    """Charge les encoders depuis le disque."""
+    """Load encoders from disk."""
     path = path or (MODELS_DIR / "encoders.joblib")
     if not path.exists():
         raise FileNotFoundError(f"Encoders introuvables : {path}")
     encoders = joblib.load(path)
-    logger.info(f"Encoders chargés depuis {path}")
+    logger.info(f"Encoders charges depuis {path}")
     return encoders
 
 
 def prepare_inference_input(data: dict, encoders: dict) -> pd.DataFrame:
-    """
-    Prépare un dictionnaire de données brutes pour l'inférence.
-    Utilisé par l'API pour transformer la requête entrante.
-
-    Args:
-        data: Dictionnaire avec les champs de la requête.
-        encoders: Encoders chargés depuis le disque.
-
-    Returns:
-        DataFrame prêt pour model.predict()
-    """
+    """Prepare a request payload for model inference."""
     df = pd.DataFrame([data])
-
-    # Encodage catégoriels
     df, _ = encode_categoricals(df, fit=False, encoders=encoders)
-
-    # Sélectionner les features disponibles
-    available = [f for f in FEATURE_COLUMNS if f in df.columns]
+    available = [feature for feature in FEATURE_COLUMNS if feature in df.columns]
     return df[available]

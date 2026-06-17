@@ -1,13 +1,11 @@
 """
-Configuration centrale du projet.
-Toutes les constantes et paramètres sont ici — jamais hardcodés ailleurs.
+Central project configuration.
 """
 
 from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
-# ── Chemins racine ──────────────────────────────────────────────────────────
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
@@ -15,12 +13,10 @@ PROCESSED_DIR = DATA_DIR / "processed"
 EXTERNAL_DIR = DATA_DIR / "external"
 MODELS_DIR = ROOT_DIR / "models" / "artifacts"
 
-# Créer les dossiers si absents
-for _d in [RAW_DIR, PROCESSED_DIR, EXTERNAL_DIR, MODELS_DIR]:
-    _d.mkdir(parents=True, exist_ok=True)
+for directory in [RAW_DIR, PROCESSED_DIR, EXTERNAL_DIR, MODELS_DIR]:
+    directory.mkdir(parents=True, exist_ok=True)
 
 
-# ── URLs sources de données ─────────────────────────────────────────────────
 DVF_URLS: dict[int, str] = {
     2019: "https://files.data.gouv.fr/geo-dvf/latest/csv/2019/departements/34.csv.gz",
     2020: "https://files.data.gouv.fr/geo-dvf/latest/csv/2020/departements/34.csv.gz",
@@ -42,7 +38,6 @@ SCHOOLS_URL = (
     "?lang=fr&timezone=Europe%2FBerlin&use_labels=true&delimiter=%3B"
 )
 
-# ── Colonnes DVF à conserver ────────────────────────────────────────────────
 DVF_COLUMNS = [
     "valeur_fonciere",
     "type_local",
@@ -65,11 +60,10 @@ TYPES_LOCAUX_VALIDES = ["Appartement", "Maison"]
 
 NATURES_MUTATION_VALIDES = [
     "Vente",
-    "Vente en l'état futur d'achèvement",
-    "Vente terrain à bâtir",
+    "Vente en l'etat futur d'achevement",
+    "Vente terrain a batir",
 ]
 
-# ── Features du modèle ──────────────────────────────────────────────────────
 FEATURE_COLUMNS = [
     "surface_reelle_bati",
     "nombre_pieces_principales",
@@ -91,7 +85,6 @@ FEATURE_COLUMNS = [
 
 TARGET_COLUMN = "valeur_fonciere"
 
-# ── Paramètres modèle ───────────────────────────────────────────────────────
 RF_PARAMS = {
     "n_estimators": 200,
     "max_depth": None,
@@ -114,17 +107,15 @@ XGB_PARAMS = {
 TEST_SIZE = 0.2
 RANDOM_STATE = 42
 
-# ── Paramètres géographiques ────────────────────────────────────────────────
 EARTH_RADIUS_KM = 6371.0
 SCHOOL_RADIUS_KM = 1.0
 BUS_RADIUS_KM = 0.5
 
 
-# ── Settings de l'API (chargées depuis .env) ────────────────────────────────
 class APISettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
-    app_name: str = "Immo Prédiction Hérault"
+    app_name: str = "Immo Prediction Herault"
     app_version: str = "0.1.0"
     debug: bool = False
     host: str = "0.0.0.0"

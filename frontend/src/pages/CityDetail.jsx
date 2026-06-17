@@ -1,8 +1,8 @@
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, ReferenceLine, Area, AreaChart } from "recharts";
+import { XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, ReferenceLine, Area, AreaChart } from "recharts";
 import { cities } from "../data/cities";
-import { getPrediction, getPriceHistory, getUrbanProjects, addFavori, removeFavori, getFavoris, getCurrentUser } from "../services/api";
+import { getPrediction, getPriceHistory, getUrbanProjects, addFavori, removeFavori, getFavoris } from "../services/api";
 
 function Badge({ label, color }) {
   const colors = { positif: "bg-green-100 text-green-700", "très positif": "bg-emerald-100 text-emerald-700", negatif: "bg-red-100 text-red-700" };
@@ -13,6 +13,7 @@ export default function CityDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const city = cities.find(c => c.id === id);
+  const cityName = city?.name;
 
   const [prediction, setPrediction] = useState(null);
   const [history, setHistory] = useState(null);
@@ -21,26 +22,42 @@ export default function CityDetail() {
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [error, setError] = useState(null);
   const [isFavori, setIsFavori] = useState(false);
-  const [user] = useState(getCurrentUser());
-
   useEffect(() => {
-    if (!city) return;
-    getPriceHistory(city.name).then(d => { if (d.history?.length) setHistory(d.history); }).catch(() => {}).finally(() => setLoadingHistory(false));
-    getUrbanProjects(city.name).then(d => setProjects(d.projects || [])).catch(() => {});
-    getFavoris().then(d => setIsFavori((d.favoris || []).includes(city.name))).catch(() => {});
-  }, [city?.name]);
+    if (!cityName) return;
+    getPriceHistory(cityName)
+      .then(d => {
+        if (d.history?.length) setHistory(d.history);
+      })
+      .catch(() => {
+        setHistory(null);
+      })
+      .finally(() => setLoadingHistory(false));
+    getUrbanProjects(cityName)
+      .then(d => setProjects(d.projects || []))
+      .catch(() => {
+        setProjects([]);
+      });
+    getFavoris()
+      .then(d => setIsFavori((d.favoris || []).includes(cityName)))
+      .catch(() => {
+        setIsFavori(false);
+      });
+  }, [cityName]);
 
   const toggleFavori = async () => {
     try {
       if (isFavori) { await removeFavori(city.name); setIsFavori(false); }
       else { await addFavori(city.name); setIsFavori(true); }
-    } catch {}
+    } catch {
+      setError("Impossible de mettre a jour les favoris");
+    }
   };
 
   const fetchPrediction = async () => {
     setLoadingPredict(true); setError(null);
     try {
       const data = await getPrediction(city.name, true);
+      if (data.prediction?.error) throw new Error(data.prediction.error);
       setPrediction(data.prediction);
     } catch (err) {
       setError(err.message || "Erreur lors de la prédiction");

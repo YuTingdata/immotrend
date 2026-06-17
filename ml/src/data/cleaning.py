@@ -181,11 +181,18 @@ def merge_revenus(df: pd.DataFrame) -> pd.DataFrame:
     df_rev["code_commune"] = df_rev["code_commune"].astype(str)
     df["code_commune"] = df["code_commune"].astype(str)
 
-    merged = pd.merge(df, df_rev[["code_commune", "rev_fisc_moyen_reference"]], on="code_commune", how="left")
+    merged = pd.merge(
+        df,
+        df_rev[["code_commune", "rev_fisc_moyen_reference"]],
+        on="code_commune",
+        how="left",
+    )
 
     # Imputation par la moyenne globale
     mean_rev = merged["rev_fisc_moyen_reference"].mean()
-    merged["rev_fisc_moyen_reference"] = merged["rev_fisc_moyen_reference"].fillna(mean_rev).round(2)
+    merged["rev_fisc_moyen_reference"] = (
+        merged["rev_fisc_moyen_reference"].fillna(mean_rev).round(2)
+    )
     logger.info("Revenus fiscaux fusionnés")
     return merged
 
@@ -204,7 +211,12 @@ def merge_chomage(df: pd.DataFrame) -> pd.DataFrame:
     df_cho["code_commune"] = df_cho["code_commune"].astype(str)
     df["code_commune"] = df["code_commune"].astype(str)
 
-    merged = pd.merge(df, df_cho[["code_commune", "unemployment_rate"]], on="code_commune", how="left")
+    merged = pd.merge(
+        df,
+        df_cho[["code_commune", "unemployment_rate"]],
+        on="code_commune",
+        how="left",
+    )
     # Communes sans chômage recensé → 0
     merged["unemployment_rate"] = merged["unemployment_rate"].fillna(0)
     logger.info("Taux de chômage fusionné")

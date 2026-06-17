@@ -5,14 +5,16 @@ import { getCurrentUser, logout, getFavoris } from "../services/api";
 
 export default function Home() {
   const [search, setSearch] = useState("");
-  const [user, setUser] = useState(null);
+  const [user] = useState(() => getCurrentUser());
   const [favoris, setFavoris] = useState([]);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const u = getCurrentUser();
-    setUser(u);
-    getFavoris().then(d => setFavoris(d.favoris || [])).catch(() => {});
+    getFavoris()
+      .then(d => setFavoris(d.favoris || []))
+      .catch(() => {
+        setFavoris([]);
+      });
   }, []);
 
   const handleLogout = () => { logout(); navigate("/"); };
