@@ -1,4 +1,27 @@
-"""Données de démonstration — utilisées quand la DB est indisponible."""
+"""Demo market data and representative ML request profiles."""
+
+CITY_ML_PROFILES: dict[str, dict] = {
+    "Montpellier": {
+        "surface_reelle_bati": 67.0,
+        "nombre_pieces_principales": 3,
+        "surface_terrain": 0.0,
+        "type_local": "Appartement",
+        "code_postal": "34000",
+        "nom_commune": "Montpellier",
+        "latitude": 43.6119,
+        "longitude": 3.8772,
+        "population": 302_454.0,
+        "popu_croissance": 1.2,
+        "rev_fisc_moyen_reference": 25_000.0,
+        "unemployment_rate": 12.5,
+        "schools_within_1km": 2,
+        "min_distance_km_school": 0.8,
+        "bus_500m": 4,
+        "min_km_bus": 0.2,
+        "year": 2024,
+    },
+}
+
 
 DEMO_PRICES: dict[str, list[dict]] = {
     "Montpellier": [
@@ -35,5 +58,10 @@ DEFAULT_CITIES = list(DEMO_PRICES.keys())
 
 
 def get_demo_data(city: str) -> list[dict]:
-    """Retourne les données démo pour une ville (fallback sur Montpellier)."""
+    """Return demo price history for a city, falling back to Montpellier."""
     return DEMO_PRICES.get(city, DEMO_PRICES["Montpellier"])
+
+
+def get_city_ml_profile(city: str) -> dict | None:
+    """Return a representative payload for the internal ML API."""
+    return CITY_ML_PROFILES.get(city)
