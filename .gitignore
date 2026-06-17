@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Données (trop volumineuses pour git)
+data/raw/
+data/processed/
+data/external/
+
+# Modèles entraînés
+models/artifacts/*.joblib
+models/artifacts/*.pkl
+models/artifacts/*.json
+
+# Logs
+logs/
+
+# Variables d'environnement
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Ruff / mypy cache
+.ruff_cache/
+.mypy_cache/

@@ -1,0 +1,136 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ImmoTrend — Stack complète
+#
+# Services :
+#   db        → PostgreSQL
+#   backend   → FastAPI (Groq + DB)           :8000
+#   ml        → FastAPI ML (prédiction DVF)   :8001
+#   frontend  → React Vite dev server         :5173
+#
+# Usage :
+#   docker-compose up --build          → dev complet
+#   docker-compose --profile ml up     → avec entraînement ML
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Base de données PostgreSQL ──────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: immotrend-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-immotrend}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-immotrend2024}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-immotrend}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ── Backend FastAPI (Groq + DB) ─────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: immotrend-backend
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=${DB_NAME:-immotrend}
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-immotrend2024}
+      - ML_API_URL=http://ml:8001
+      - SECRET_KEY=${SECRET_KEY:-change-me}
+      - DEBUG=${DEBUG:-false}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app          # Hot reload en dev
+    command: >
+      uvicorn src.app:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  # ── ML API (modèle DVF) ─────────────────────────────────────────────────────
+  ml:
+    build:
+      context: ./ml
+      dockerfile: Dockerfile
+    container_name: immotrend-ml
+    environment:
+      - PYTHONPATH=/app
+    ports:
+      - "8001:8001"
+    volumes:
+      - ml_models:/app/models/artifacts
+      - ml_data:/app/data
+    command: uvicorn src.api.main:app --host 0.0.0.0 --port 8001
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  # ── Frontend React (Vite dev) ───────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: development
+    container_name: immotrend-frontend
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules           # Préserver node_modules du conteneur
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ── Entraînement ML (optionnel) ─────────────────────────────────────────────
+  ml-trainer:
+    build:
+      context: ./ml
+      dockerfile: Dockerfile
+    container_name: immotrend-ml-trainer
+    environment:
+      - PYTHONPATH=/app
+    volumes:
+      - ml_models:/app/models/artifacts
+      - ml_data:/app/data
+      - ./ml/data/external:/app/data/external
+    command: >
+      sh -c "
+        python scripts/ingest.py --years 2021 2022 2023 &&
+        python scripts/train.py --use-cached --algorithm random_forest
+      "
+    profiles:
+      - ml-train      # docker-compose --profile ml-train up ml-trainer
+    restart: "no"
+
+volumes:
+  postgres_data:
+  ml_models:
+  ml_data:
