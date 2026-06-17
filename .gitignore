@@ -52,3 +52,11 @@ htmlcov/
 # Ruff / mypy cache
 .ruff_cache/
 .mypy_cache/
+
+# ML generated data and artifacts
+ml/data/raw/
+ml/data/processed/
+ml/data/external/
+ml/models/artifacts/*.joblib
+ml/models/artifacts/*.pkl
+ml/models/artifacts/*.json
